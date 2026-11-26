@@ -17,7 +17,8 @@
             "pestphp/pest-plugin": true
         },
         "platform": {
-            "php": "8.2.33"
+            "php": "8.2.33",
+            "ext-imap": "8.2.33"
         }
     },
     "require-dev": {
