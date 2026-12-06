@@ -46,7 +46,7 @@ test('calendar api returns calendar events for authorized device', function () {
     // 1. Mock DeviceAuth validation (getRow called in validateDevice)
     $this->db->method('getRow')
         ->willReturnOnConsecutiveCalls(
-            ['unit_id' => 1, 'refresh_token_hash' => hash('sha256', 'valid_token'), 'last_seen_ts' => null]
+            ['unit_id' => 1, 'refresh_token_hash' => hash('sha256', 'valid_token'), 'last_seen_ts' => null, 'calendar_show' => 1]
         );
 
     $this->db->method('query')->willReturn(true);
@@ -78,7 +78,7 @@ test('calendar api returns 404 if unit has no calendar URL', function () {
 
     $this->db->method('getRow')
         ->willReturnOnConsecutiveCalls(
-            ['unit_id' => 2, 'refresh_token_hash' => hash('sha256', 'valid_token'), 'last_seen_ts' => null]
+            ['unit_id' => 2, 'refresh_token_hash' => hash('sha256', 'valid_token'), 'last_seen_ts' => null, 'calendar_show' => 1]
         );
 
     $this->db->method('query')->willReturn(true);
@@ -100,4 +100,27 @@ test('calendar api returns 404 if unit has no calendar URL', function () {
     $output = json_decode($this->appd->getData('OUTPUT_JSON'), true);
     expect($output['success'])->toBeFalse();
     expect($output['error'])->toBe('No calendar found for this unit');
+});
+
+test('calendar api returns 403 if calendar_show is disabled for device', function () {
+    $this->db->method('getRow')
+        ->willReturnOnConsecutiveCalls(
+            ['unit_id' => 3, 'refresh_token_hash' => hash('sha256', 'valid_token'), 'last_seen_ts' => null, 'calendar_show' => 0]
+        );
+
+    $this->db->method('query')->willReturn(true);
+
+    $_SERVER['HTTP_X_DEVICE_UUID'] = 'test-uuid-3';
+    $_SERVER['HTTP_X_DEVICE_TOKEN'] = 'valid_token';
+
+    $DB = $this->db;
+
+    ob_start();
+    include __DIR__ . '/../../view/api/calendar.php';
+    ob_end_clean();
+
+    expect(http_response_code())->toBe(403);
+    $output = json_decode($this->appd->getData('OUTPUT_JSON'), true);
+    expect($output['success'])->toBeFalse();
+    expect($output['error'])->toBe('Calendar is disabled for this device');
 });

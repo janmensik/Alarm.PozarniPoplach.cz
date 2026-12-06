@@ -255,8 +255,8 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
         this.data = newData;
         this.dispatchedAtMs = newData.dispatched_at_ts ? newData.dispatched_at_ts * 1000 : null;
 
-        // If peacetime and no ad, fetch calendar
-        if (this.data.dispatch_status === 'peacetime' && !this.data.ad) {
+        // If peacetime, no ad, and calendar is enabled for this device, fetch calendar
+        if (this.data.dispatch_status === 'peacetime' && !this.data.ad && this.data.calendar_show) {
           // Cache calendar events for 1 hour to reduce API calls
           const now = Date.now();
           if (!this.calendarEvents || (now - this.lastCalendarFetchTime) > 3600000) {
@@ -297,6 +297,9 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
 
         if (response.ok) {
           this.calendarEvents = await response.json();
+          this.lastCalendarFetchTime = Date.now();
+        } else if (response.status === 403 || response.status === 404) {
+          this.calendarEvents = [];
           this.lastCalendarFetchTime = Date.now();
         }
       } catch (error) {

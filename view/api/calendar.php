@@ -38,6 +38,12 @@ if (empty($unit_id)) {
     return;
 }
 
+if (empty($DeviceAuth->currentDevice['calendar_show'])) {
+    http_response_code(403);
+    $APPD->setData('OUTPUT_JSON', json_encode(['success' => false, 'error' => 'Calendar is disabled for this device'], JSON_UNESCAPED_UNICODE));
+    return;
+}
+
 # *******************************************************************
 # PROGRAM
 # *******************************************************************

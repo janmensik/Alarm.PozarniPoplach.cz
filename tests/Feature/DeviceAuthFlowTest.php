@@ -49,9 +49,15 @@ test('device-authorize completes authorization', function () {
     // Second call to INSERT into alarm_device_authorized
     // Third call to DELETE from alarm_device_session
 
+    $insertQuery = null;
     $this->db->expects($this->exactly(3))
         ->method('query')
-        ->willReturn(true);
+        ->willReturnCallback(function ($query) use (&$insertQuery) {
+            if (str_contains($query, 'INSERT INTO alarm_device_authorized')) {
+                $insertQuery = $query;
+            }
+            return true;
+        });
 
     $this->db->expects($this->once())
         ->method('getRow')
@@ -59,7 +65,8 @@ test('device-authorize completes authorization', function () {
             'status' => 'linked',
             'unit_id' => 123,
             'device_uuid' => 'test-uuid',
-            'device_name' => 'Test Kiosk'
+            'device_name' => 'Test Kiosk',
+            'activated_by_user_id' => 55
         ]);
 
     $APPD = AppData::getInstance();
@@ -72,6 +79,8 @@ test('device-authorize completes authorization', function () {
     expect($output['success'])->toBeTrue();
     expect($output)->toHaveKey('refresh_token');
     expect($output['unit_id'])->toBe(123);
+    expect($insertQuery)->toContain('activated_by_user_id');
+    expect($insertQuery)->toContain('55');
 });
 
 test('device-validate validates token', function () {

@@ -111,10 +111,23 @@ test('checkSessionStatus returns null when session is not found or expired', fun
 test('linkSessionToUnit updates session status and returns true', function () {
     $this->db->expects($this->once())
         ->method('query')
-        ->with($this->stringContains('UPDATE alarm_device_session'))
+        ->with($this->logicalAnd(
+            $this->stringContains('UPDATE alarm_device_session'),
+            $this->stringContains('activated_by_user_id = NULL')
+        ))
         ->willReturn(true);
 
     $success = $this->deviceAuth->linkSessionToUnit('CODE1234', 42, 'Firehouse Kiosk');
+    expect($success)->toBeTrue();
+});
+
+test('linkSessionToUnit stores activated_by_user_id when provided', function () {
+    $this->db->expects($this->once())
+        ->method('query')
+        ->with($this->stringContains('activated_by_user_id = 77'))
+        ->willReturn(true);
+
+    $success = $this->deviceAuth->linkSessionToUnit('CODE1234', 42, 'Firehouse Kiosk', 77);
     expect($success)->toBeTrue();
 });
 
@@ -163,6 +176,44 @@ test('authorizeDevice persists authorization and returns refresh token and unit_
     expect($result['unit_id'])->toBe(99);
     expect($result['refresh_token'])->toBeString();
     expect(strlen($result['refresh_token']))->toBe(64); // 32 random bytes in hex
+});
+
+test('authorizeDevice copies activated_by_user_id into alarm_device_authorized', function () {
+    $insertQuery = null;
+
+    $this->db->expects($this->exactly(3))
+        ->method('query')
+        ->willReturnCallback(function ($query) use (&$insertQuery) {
+            if (str_contains($query, 'SELECT status, unit_id, device_uuid, device_name, activated_by_user_id')) {
+                return 'select-res';
+            }
+            if (str_contains($query, 'INSERT INTO alarm_device_authorized')) {
+                $insertQuery = $query;
+                return true;
+            }
+            if (str_contains($query, 'DELETE FROM alarm_device_session')) {
+                return true;
+            }
+            return false;
+        });
+
+    $this->db->expects($this->once())
+        ->method('getRow')
+        ->with('select-res')
+        ->willReturn([
+            'status' => 'linked',
+            'unit_id' => 99,
+            'device_uuid' => 'uuid-kiosk-99',
+            'device_name' => 'Main Display',
+            'activated_by_user_id' => 42
+        ]);
+
+    $result = $this->deviceAuth->authorizeDevice('LINKED02');
+
+    expect($result)->not->toBeNull();
+    expect($insertQuery)->toContain('activated_by_user_id');
+    expect($insertQuery)->toContain('42');
+    expect($insertQuery)->toContain('activated_by_user_id = VALUES(activated_by_user_id)');
 });
 
 test('getRequestCredentials extracts credentials from Bearer authorization and X-Device-UUID headers', function () {
@@ -269,10 +320,12 @@ test('validateDevice validates token and updates last_seen if last seen more tha
         ->willReturn([
             'unit_id' => 20,
             'refresh_token_hash' => hash('sha256', $token),
-            'last_seen_ts' => $oldTs
+            'last_seen_ts' => $oldTs,
+            'calendar_show' => 1
         ]);
 
     $result = $this->deviceAuth->validateDevice('uuid-20', $token);
     expect($result)->toBe(20);
+    expect($this->deviceAuth->currentDevice['calendar_show'])->toBe(1);
 });
 

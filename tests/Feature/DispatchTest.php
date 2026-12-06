@@ -51,7 +51,8 @@ test('dispatch returns peacetime data when no recent dispatch', function () {
                 'ad_probability' => 100,
                 'ad_sticky_duration' => 240,
                 'current_ad_id' => null,
-                'ad_expires_at' => null
+                'ad_expires_at' => null,
+                'calendar_show' => 1
             ], // validateDevice
             false, // getLastDispatch
             ['fullname' => 'Test Unit'], // Fallback unit name
@@ -75,6 +76,40 @@ test('dispatch returns peacetime data when no recent dispatch', function () {
     expect($output)->toHaveKey('ad');
     expect($output['ad'])->not->toBeNull();
     expect($output['ad']['id'])->toBe(1);
+    expect($output['calendar_show'])->toBeTrue();
+});
+
+test('dispatch returns calendar_show false in peacetime when disabled for device', function () {
+    $_SERVER['HTTP_X_DEVICE_UUID'] = 'test-uuid';
+    $_SERVER['HTTP_X_DEVICE_TOKEN'] = 'test-token';
+
+    $APPD = AppData::getInstance();
+    $DB = $this->db;
+
+    $this->db->method('getRow')
+        ->willReturnOnConsecutiveCalls(
+            [
+                'unit_id' => 123,
+                'refresh_token_hash' => hash('sha256', 'test-token'),
+                'last_seen_ts' => null,
+                'ad_probability' => 0,
+                'ad_sticky_duration' => 240,
+                'current_ad_id' => null,
+                'ad_expires_at' => null,
+                'calendar_show' => 0
+            ], // validateDevice
+            false, // getLastDispatch
+            ['fullname' => 'Test Unit'] // Fallback unit name
+        );
+
+    $this->db->method('query')->willReturn(true);
+
+    include __DIR__ . '/../../view/api/dispatch.php';
+
+    $output = json_decode($APPD->getData('OUTPUT_JSON'), true);
+
+    expect($output['dispatch_status'])->toBe('peacetime');
+    expect($output['calendar_show'])->toBeFalse();
 });
 
 test('dispatch returns alarm data when recent dispatch exists', function () {

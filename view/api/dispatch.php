@@ -76,7 +76,8 @@ if (!empty($data) && isset($data['dispatched_at_ts']) && (time() - $data['dispat
     $data_parsed = [
         'dispatch_status' => 'peacetime',
         'unit' => $unit_name,
-        'ad' => $ad
+        'ad' => $ad,
+        'calendar_show' => !empty($DeviceAuth->currentDevice['calendar_show'])
     ];
 }
 

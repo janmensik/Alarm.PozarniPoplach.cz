@@ -95,13 +95,15 @@ class DeviceAuth extends Modul
      * @param string $deviceCode The code scanned from the QR.
      * @param int $unitId The ID of the unit to authorize this device for.
      * @param string|null $deviceName Optional name for the device.
+     * @param int|null $activatedByUserId ID of the admin user who activated the device.
      * @return bool Success status.
      */
-    public function linkSessionToUnit(string $deviceCode, int $unitId, ?string $deviceName = null): bool
+    public function linkSessionToUnit(string $deviceCode, int $unitId, ?string $deviceName = null, ?int $activatedByUserId = null): bool
     {
         $query = 'UPDATE alarm_device_session
                   SET status = "linked", unit_id = ' . intval($unitId) . ',
-                      device_name = "' . mysqli_real_escape_string($this->DB->db, (string)$deviceName) . '"
+                      device_name = "' . mysqli_real_escape_string($this->DB->db, (string)$deviceName) . '",
+                      activated_by_user_id = ' . ($activatedByUserId ? intval($activatedByUserId) : 'NULL') . '
                   WHERE device_code = "' . mysqli_real_escape_string($this->DB->db, $deviceCode) . '"
                   AND status = "pending" AND expires_at > NOW()';
 
@@ -122,16 +124,19 @@ class DeviceAuth extends Modul
         if ($session && $session['status'] === 'linked' && !empty($session['unit_id'])) {
             $refreshToken = bin2hex(random_bytes(32));
             $refreshTokenHash = hash('sha256', $refreshToken);
+            $activatedByUserId = !empty($session['activated_by_user_id']) ? intval($session['activated_by_user_id']) : 'NULL';
 
             // Move to authorized table
-            $query = 'INSERT INTO alarm_device_authorized (device_uuid, unit_id, device_name, refresh_token_hash)
+            $query = 'INSERT INTO alarm_device_authorized (device_uuid, unit_id, device_name, activated_by_user_id, refresh_token_hash)
                       VALUES ("' . mysqli_real_escape_string($this->DB->db, $session['device_uuid']) . '",
                               ' . intval($session['unit_id']) . ',
-                              "' . mysqli_real_escape_string($this->DB->db, $session['device_name']) . '",
+                              "' . mysqli_real_escape_string($this->DB->db, (string)($session['device_name'] ?? '')) . '",
+                              ' . $activatedByUserId . ',
                               "' . mysqli_real_escape_string($this->DB->db, $refreshTokenHash) . '")
                       ON DUPLICATE KEY UPDATE
                               unit_id = VALUES(unit_id),
                               device_name = VALUES(device_name),
+                              activated_by_user_id = VALUES(activated_by_user_id),
                               refresh_token_hash = VALUES(refresh_token_hash),
                               last_seen = NOW()';
 
@@ -154,7 +159,7 @@ class DeviceAuth extends Modul
      */
     private function checkSessionStatusWithExtraFields(string $deviceCode): array|null
     {
-        $query = 'SELECT status, unit_id, device_uuid, device_name FROM alarm_device_session
+        $query = 'SELECT status, unit_id, device_uuid, device_name, activated_by_user_id FROM alarm_device_session
                   WHERE device_code = "' . mysqli_real_escape_string($this->DB->db, $deviceCode) . '"
                   AND expires_at > NOW() LIMIT 1';
 
@@ -202,7 +207,7 @@ class DeviceAuth extends Modul
      */
     public function validateDevice(string $deviceUuid, string $refreshToken): int|null
     {
-        $query = 'SELECT unit_id, refresh_token_hash, UNIX_TIMESTAMP(last_seen) AS last_seen_ts, ad_probability, ad_sticky_duration, current_ad_id, ad_expires_at FROM alarm_device_authorized
+        $query = 'SELECT unit_id, refresh_token_hash, UNIX_TIMESTAMP(last_seen) AS last_seen_ts, ad_probability, ad_sticky_duration, current_ad_id, ad_expires_at, calendar_show FROM alarm_device_authorized
                   WHERE device_uuid = "' . mysqli_real_escape_string($this->DB->db, $deviceUuid) . '" LIMIT 1';
 
         $device = $this->DB->getRow($this->DB->query($query, __METHOD__));
