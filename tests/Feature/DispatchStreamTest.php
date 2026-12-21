@@ -17,6 +17,10 @@ beforeEach(function () {
     };
 });
 
+beforeEach(function () {
+    putenv('DISPATCH_STREAM=1');
+});
+
 afterEach(function () {
     putenv('DISPATCH_STREAM');
 });
@@ -36,8 +40,8 @@ test('dispatch stream returns 401 without valid device credentials', function ()
     expect($output['error'])->toBe('Unauthorized');
 });
 
-test('dispatch stream returns 503 when disabled', function () {
-    putenv('DISPATCH_STREAM=0');
+test('dispatch stream returns 503 when disabled (default)', function () {
+    putenv('DISPATCH_STREAM');
 
     $APPD = AppData::getInstance();
     $DB = $this->db;

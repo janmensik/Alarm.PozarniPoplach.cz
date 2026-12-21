@@ -11,6 +11,7 @@ use Janmensik\Jmlib\AppData;
 # the kiosk then reloads /api/dispatch. After the time is up it sends "bye"
 # and the kiosk reconnects. Regular /api/dispatch polling keeps running as
 # a fallback, so if this endpoint fails nothing is lost but speed.
+# OFF by default (503) - enable with DISPATCH_STREAM=1.
 # *******************************************************************
 
 $APPD = AppData::getInstance();

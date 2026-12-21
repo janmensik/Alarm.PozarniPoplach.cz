@@ -56,10 +56,13 @@ class DispatchStream
     }
 
     # ...................................................................
-    /** Stream is on unless DISPATCH_STREAM=0 is set. */
+    /**
+     * Stream is OFF by default (each open stream holds a PHP worker).
+     * Turn it on with DISPATCH_STREAM=1 (or true) once the server has enough workers.
+     */
     public static function isEnabled(): bool
     {
         $value = getenv('DISPATCH_STREAM');
-        return !($value === '0' || (is_string($value) && strtolower($value) === 'false'));
+        return is_string($value) && in_array(strtolower(trim($value)), ['1', 'true', 'on', 'yes'], true);
     }
 }

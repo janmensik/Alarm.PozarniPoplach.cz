@@ -37,12 +37,12 @@ test('envInt clamps and falls back to default', function () {
     expect(DispatchStream::envInt('DISPATCH_STREAM_SECONDS', 55, 10, 300))->toBe(55);
 });
 
-test('stream is enabled unless DISPATCH_STREAM is 0 or false', function () {
-    expect(DispatchStream::isEnabled())->toBeTrue();
+test('stream is disabled by default and only enabled by DISPATCH_STREAM=1/true', function () {
+    expect(DispatchStream::isEnabled())->toBeFalse();
     putenv('DISPATCH_STREAM=0');
     expect(DispatchStream::isEnabled())->toBeFalse();
-    putenv('DISPATCH_STREAM=false');
-    expect(DispatchStream::isEnabled())->toBeFalse();
     putenv('DISPATCH_STREAM=1');
+    expect(DispatchStream::isEnabled())->toBeTrue();
+    putenv('DISPATCH_STREAM=true');
     expect(DispatchStream::isEnabled())->toBeTrue();
 });
