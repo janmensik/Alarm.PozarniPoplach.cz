@@ -1,7 +1,12 @@
 const AUTH_POLL_INTERVAL_MS = 5 * 1000;
 const DISPATCH_POLL_INTERVAL_MS = 30 * 1000;
+// Live stream: reconnect quickly after a normal close, back off on errors,
+// and drop a connection that has been silent longer than this (server pings every 20 s).
+const STREAM_RECONNECT_MS = 500;
+const STREAM_MAX_BACKOFF_MS = 60 * 1000;
+const STREAM_SILENCE_TIMEOUT_MS = 45 * 1000;
 
-function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
+function alarmSystem(apiUrl, authBaseUrl, calendarUrl, streamUrl) {
   return {
     data: null,
     calendarEvents: null,
@@ -27,6 +32,13 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
     verificationUrl: null,
     authStatus: 'initializing', // initializing, pending, authorized, error
     pollInterval: null,
+
+    // Live stream state (polling keeps running as a fallback)
+    streamRunning: false,
+    streamConnected: false,
+    streamFailures: 0,
+    streamState: null,
+    streamController: null,
 
     async init() {
       this.updateClock();
@@ -103,6 +115,7 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
           this.fetchData();
           if (this.dataInterval) clearInterval(this.dataInterval);
           this.dataInterval = setInterval(() => this.fetchData(), DISPATCH_POLL_INTERVAL_MS);
+          this.startStream();
         } else {
           // Token invalid or expired
           this.refreshToken = null;
@@ -181,6 +194,7 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
             this.fetchData();
             if (this.dataInterval) clearInterval(this.dataInterval);
             this.dataInterval = setInterval(() => this.fetchData(), DISPATCH_POLL_INTERVAL_MS);
+            this.startStream();
           }
         }
       } catch (e) {
@@ -235,6 +249,7 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
           this.refreshToken = null;
           localStorage.removeItem("alarm_refresh_token");
           this.isAuthorized = false;
+          this.stopStream();
           await this.startAuthFlow();
           return;
         }
@@ -284,6 +299,132 @@ function alarmSystem(apiUrl, authBaseUrl, calendarUrl) {
           this.isSyncing = false;
         }, 1000);
       }
+    },
+
+    // ---------------------------------------------------------------
+    // Live dispatch stream (Server-Sent Events read through fetch, because
+    // EventSource can't send the device auth headers).
+    // The server only says "state changed"; we then reload /api/dispatch.
+    // ---------------------------------------------------------------
+    streamSupported() {
+      return !!streamUrl
+        && typeof window.fetch === 'function'
+        && typeof window.ReadableStream === 'function'
+        && typeof window.TextDecoder === 'function'
+        && typeof window.AbortController === 'function';
+    },
+
+    startStream() {
+      if (this.streamRunning || !this.streamSupported()) return;
+      this.streamRunning = true;
+      this.runStream();
+    },
+
+    stopStream() {
+      this.streamRunning = false;
+      this.streamConnected = false;
+      if (this.streamController) {
+        try { this.streamController.abort(); } catch (e) {}
+        this.streamController = null;
+      }
+    },
+
+    async runStream() {
+      while (this.streamRunning && this.isAuthorized) {
+        let wait = STREAM_RECONNECT_MS;
+        try {
+          const closedNormally = await this.readStreamOnce();
+          if (closedNormally) {
+            this.streamFailures = 0;
+          } else {
+            throw new Error('stream ended unexpectedly');
+          }
+        } catch (e) {
+          if (!this.streamRunning) break;
+          this.streamFailures++;
+          wait = Math.min(STREAM_MAX_BACKOFF_MS, 3000 * Math.pow(2, this.streamFailures - 1));
+        }
+        this.streamConnected = false;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+      this.streamRunning = false;
+    },
+
+    // Returns true when the server ended the stream with "bye".
+    async readStreamOnce() {
+      const controller = new AbortController();
+      this.streamController = controller;
+
+      let silenceTimer = null;
+      const armSilenceTimer = () => {
+        if (silenceTimer) clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(() => controller.abort(), STREAM_SILENCE_TIMEOUT_MS);
+      };
+      armSilenceTimer();
+
+      let sawBye = false;
+      try {
+        const response = await fetch(streamUrl, {
+          headers: {
+            'X-Device-Uuid': this.deviceUuid,
+            'X-Device-Token': this.refreshToken,
+            'Accept': 'text/event-stream'
+          },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+
+        if (response.status === 401) {
+          // let the regular fetch handle re-authorization
+          this.fetchData();
+          throw new Error('unauthorized');
+        }
+        if (!response.ok || !response.body) {
+          throw new Error(`stream HTTP ${response.status}`);
+        }
+
+        this.streamConnected = true;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          armSilenceTimer();
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, '\n');
+
+          let boundary;
+          while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+            const rawEvent = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (this.handleStreamEvent(rawEvent) === 'bye') sawBye = true;
+          }
+        }
+      } finally {
+        if (silenceTimer) clearTimeout(silenceTimer);
+        if (this.streamController === controller) this.streamController = null;
+      }
+      return sawBye;
+    },
+
+    handleStreamEvent(rawEvent) {
+      let event = 'message';
+      let dataText = '';
+      rawEvent.split('\n').forEach((line) => {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataText += line.slice(5).trim();
+      });
+
+      if (event === 'state') {
+        let payload = null;
+        try { payload = JSON.parse(dataText); } catch (e) { return event; }
+        if (payload && payload.state !== this.streamState) {
+          this.streamState = payload.state;
+          this.fetchData();
+        }
+      }
+      return event;
     },
 
     async fetchCalendar() {
