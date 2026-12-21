@@ -6,7 +6,6 @@ use Janmensik\Jmlib\AppData;
 use Janmensik\Jmlib\Database;
 use PozarniPoplach\Dispatch;
 
-require_once __DIR__ . '/../../include/class.Dispatch.php';
 
 beforeEach(function () {
     clearAppData();

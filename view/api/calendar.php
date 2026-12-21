@@ -12,9 +12,7 @@ $APPD->setData('PAGE', 'calendar');
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.DeviceAuth.php');
 require_once(__DIR__ . '/../../include/class.Calendar.php');
-require_once(__DIR__ . '/../../include/class.Unit.php');
 
 if (!isset($DeviceAuth)) {
     $DeviceAuth = new \PozarniPoplach\DeviceAuth($DB);

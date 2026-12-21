@@ -60,7 +60,6 @@ test('calendar api returns calendar events for authorized device', function () {
     // cache branch, bypassing the deprecated `@$data[$this->id_format]`
     // expression in vendor/janmensik/jmlib/src/Modul.php:675.
     // The view checks `if (!isset($Unit))`, so we inject a pre-warmed instance.
-    require_once __DIR__ . '/../../include/class.Unit.php';
     $Unit = new Unit($DB);
     $Unit->cache[1] = $unit_row;
 
@@ -88,7 +87,6 @@ test('calendar api returns 404 if unit has no calendar URL', function () {
 
     $DB = $this->db;
 
-    require_once __DIR__ . '/../../include/class.Unit.php';
     $Unit = new Unit($DB);
     $Unit->cache[2] = $unit_row;
 

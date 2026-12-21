@@ -18,8 +18,6 @@ $APPD = AppData::getInstance();
 $APPD->setData('API', true);
 $APPD->setData('PAGE', 'alarm');
 
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
-require_once(__DIR__ . '/../../include/class.DeviceAuth.php');
 require_once(__DIR__ . '/../../include/class.DispatchStream.php');
 
 use PozarniPoplach\DispatchStream;

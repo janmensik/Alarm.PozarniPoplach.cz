@@ -10,7 +10,8 @@
         "twbs/bootstrap": "^5.3",
         "firebase/php-jwt": "^7.0",
         "php-imap/php-imap": "^6.0",
-        "johngrogg/ics-parser": "^3.5"
+        "johngrogg/ics-parser": "^3.5",
+        "janmensik/pozarnipoplach-lib": "dev-main"
     },
     "config": {
         "allow-plugins": {
@@ -23,5 +24,11 @@
     },
     "require-dev": {
         "pestphp/pest": "^3.8"
+    },
+    "repositories": {
+        "pozarnipoplach-lib": {
+            "type": "vcs",
+            "url": "https://github.com/janmensik/PozarniPoplach.cz-lib"
+        }
     }
 }

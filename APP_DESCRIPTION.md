@@ -41,10 +41,7 @@ The application consists of two cooperating surfaces:
 │
 ├── include/
 │   ├── routes.php              # All route definitions (loaded by index.php)
-│   ├── class.Dispatch.php      # Dispatch data model, email parsing, Maps enrichment
-│   ├── class.DeviceAuth.php    # OAuth 2.0 Device Flow implementation & token management
-│   ├── class.Ad.php            # Advertisement engine ("sticky ad" rotation logic)
-│   ├── class.Unit.php          # Fire brigade unit model & regional lookups
+│   ├── (Dispatch, DeviceAuth, Ad, Unit live in janmensik/PozarniPoplach.cz-lib, loaded by Composer)
 │   └── class.Calendar.php      # iCalendar / Google Calendar parser with SSRF validation
 │
 ├── view/
@@ -406,24 +403,24 @@ Defined in [`include/routes.php`](include/routes.php):
 ### 8.3 Core Backend Models (`include/class.*.php`)
 All classes reside in the `PozarniPoplach\` namespace and inherit from `Janmensik\Jmlib\Modul`:
 
-- **`Dispatch` ([`include/class.Dispatch.php`](include/class.Dispatch.php)):**
+- **`Dispatch` ([`PozarniPoplach.cz-lib/src/Dispatch.php`](https://github.com/janmensik/PozarniPoplach.cz-lib/blob/main/src/Dispatch.php)):**
   - `getLastDispatch(?int $unit_id)` — Fetches the most recent dispatch for a unit.
   - `getDispatch(int $dispatch_id)` — Returns full dispatch record including vehicles.
   - `beautifulLastDispatch(array $dispatch)` — Transforms raw DB rows into display-ready structures.
   - `parseDispatchHtml(string $html)` — Regex parser extracting fields from KOPIS emails.
-- **`DeviceAuth` ([`include/class.DeviceAuth.php`](include/class.DeviceAuth.php)):**
+- **`DeviceAuth` ([`PozarniPoplach.cz-lib/src/DeviceAuth.php`](https://github.com/janmensik/PozarniPoplach.cz-lib/blob/main/src/DeviceAuth.php)):**
   - `initSession(string $deviceUuid)` — Generates 8-char code and sets up temporary session.
   - `checkSessionStatus(string $deviceCode)` — Returns session status (`pending` / `linked`).
   - `linkSessionToUnit(string $deviceCode, int $unitId, ?string $deviceName)` — Called by the admin app after the user logs in and picks a unit.
   - `authorizeDevice(string $deviceCode)` — Finalizes pairing, returns raw refresh token.
   - `validateDevice(string $deviceUuid, string $refreshToken)` — Validates token hash and updates `last_seen`.
   - `getRequestCredentials()` — Reads credentials from `X-Device-Token` / `X-Device-UUID` or `Authorization: Bearer`.
-- **`Ad` ([`include/class.Ad.php`](include/class.Ad.php)):**
+- **`Ad` ([`PozarniPoplach.cz-lib/src/Ad.php`](https://github.com/janmensik/PozarniPoplach.cz-lib/blob/main/src/Ad.php)):**
   - `getAdForDevice(string $deviceUuid, int $unitId)` — Evaluates sticky window and rolls probability dice.
   - `logLinkHit(int $adId)` — Increments click count.
 - **`Calendar` ([`include/class.Calendar.php`](include/class.Calendar.php)):**
   - `getCalendar($sort, ?int $limit, ?string $max_ahead)` — Fetches and parses iCal feed with SSRF protection.
-- **`Unit` ([`include/class.Unit.php`](include/class.Unit.php)):**
+- **`Unit` ([`PozarniPoplach.cz-lib/src/Unit.php`](https://github.com/janmensik/PozarniPoplach.cz-lib/blob/main/src/Unit.php)):**
   - `getRegions()` — Returns all regions ordered by title.
   - `validate()` — Validates unit configuration fields.
 
