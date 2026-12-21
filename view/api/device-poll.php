@@ -9,7 +9,6 @@ use Janmensik\Jmlib\AppData;
 $APPD = AppData::getInstance();
 $APPD->setData('API', true);
 
-require_once(__DIR__ . '/../../include/class.DeviceAuth.php');
 
 $DeviceAuth = new \PozarniPoplach\DeviceAuth($DB);
 

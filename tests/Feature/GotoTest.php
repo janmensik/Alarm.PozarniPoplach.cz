@@ -3,7 +3,6 @@
 use Janmensik\Jmlib\Database;
 use Janmensik\Jmlib\AppData;
 
-require_once __DIR__ . '/../../include/class.Ad.php';
 
 beforeEach(function () {
     clearAppData();

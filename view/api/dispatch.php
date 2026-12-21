@@ -12,9 +12,6 @@ $APPD->setData('PAGE', 'alarm');
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
-require_once(__DIR__ . '/../../include/class.DeviceAuth.php');
-require_once(__DIR__ . '/../../include/class.Ad.php');
 
 if (!isset($Dispatch)) {
     $Dispatch = new \PozarniPoplach\Dispatch($DB);

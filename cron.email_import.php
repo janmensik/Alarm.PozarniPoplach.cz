@@ -12,7 +12,6 @@ use Janmensik\Jmlib\Database;
 use Janmensik\Jmlib\AppData;
 use Janmensik\Jmlib\Modul;
 
-require_once(__DIR__ . '/include/class.Dispatch.php');
 
 # *******************************************************************
 # DEFINICE, INICIALIZACE

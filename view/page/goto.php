@@ -4,7 +4,6 @@
 # CONTROLLER: REDIRECT SERVICE
 # *******************************************************************
 
-require_once(__DIR__ . '/../../include/class.Ad.php');
 
 use PozarniPoplach\Ad;
 
