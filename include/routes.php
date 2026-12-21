@@ -64,6 +64,11 @@ $router->mount('/api', function () use ($router, $DB) {
         include('./view/api/dispatch.php');
     });
 
+    # live push of alarm changes (Server-Sent Events), polling stays as fallback
+    $router->get('/dispatch/stream', function () use ($DB) {
+        include('./view/api/dispatch-stream.php');
+    });
+
     $router->get('/version', function () {
         include('./view/api/version.php');
     });

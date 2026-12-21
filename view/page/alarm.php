@@ -36,5 +36,9 @@ $css_v = file_exists(__DIR__ . '/../../ui/alarm.dist.css') ? filemtime(__DIR__ .
 $js_v = file_exists(__DIR__ . '/../../ui/alpine.js') ? filemtime(__DIR__ . '/../../ui/alpine.js') : '1';
 $Smarty->assign('assetsVersion', md5($css_v . $js_v));
 
+// Live dispatch stream (Server-Sent Events). Set DISPATCH_STREAM=0 in .env to use polling only.
+require_once(__DIR__ . '/../../include/class.DispatchStream.php');
+$Smarty->assign('dispatchStreamEnabled', \PozarniPoplach\DispatchStream::isEnabled());
+
 // In the new Device Auth flow, the frontend handles the authorized state
 // and fetches data via /api/dispatch. No server-side redirect needed.
