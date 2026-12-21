@@ -7,7 +7,6 @@
 
 use PozarniPoplach\Ad;
 
-
 $APPD = \Janmensik\Jmlib\AppData::getInstance();
 $type = $APPD->getData('GOTO_TYPE') ?: '';
 $id = (int)($APPD->getData('GOTO_ID') ?: 0);
