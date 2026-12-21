@@ -633,8 +633,17 @@ WantedBy=graphical.target
 - **PHP 8.2 Target Pinning:** [`composer.json`](composer.json) enforces `"platform": { "php": "8.2.33" }`, guaranteeing that updates never pull packages requiring PHP 8.4+ syntax onto the production server.
 - **Comprehensive Test Suite:** 94 Pest PHP tests cover the entire matrix: dispatch API states, OAuth device flow sequence, iCal calendar parser, ad rotation logic, and URL routing.
 
+### 11.2 Live Dispatch Stream (`/api/dispatch/stream`) — off by default
+- Disabled unless `.env` has `DISPATCH_STREAM=1`. While disabled, the endpoint answers 503 and the kiosk page doesn't open it at all.
+- Kiosk opens a Server-Sent Events stream with the same `X-Device-Uuid` / `X-Device-Token` headers as `/api/dispatch`. It is read with `fetch()` + `ReadableStream`, because `EventSource` cannot send custom headers.
+- The server checks the unit's last dispatch with the lightweight query every `DISPATCH_STREAM_CHECK_SECONDS` (default 2 s) and sends `event: state` (`alarm:<id>` or `peacetime`) only when it changes, a `: ping` comment every 20 s, and `event: bye` after `DISPATCH_STREAM_SECONDS` (default 55 s). The kiosk then reconnects.
+- On a `state` change the kiosk calls `/api/dispatch` as before, so all alarm, ad and calendar logic stays in one place.
+- The 30 s polling keeps running, so if the stream fails (proxy buffering, old WebView, server limits) the kiosk still works at the old speed. Errors back off up to 60 s; a silent connection is dropped after 45 s.
+- Each open stream holds one PHP worker and one DB connection. With many kiosks, make sure PHP-FPM `pm.max_children` has room before setting `DISPATCH_STREAM=1`.
+- End-to-end latency is still bounded by how often `cron.email_import.php` runs.
+
 ### 11.2 Ongoing Backlog & Future Optimizations
-1. **Server-Sent Events (SSE):** Replace 30-second interval polling on `/api/dispatch` with an SSE stream (`/api/dispatch/stream`) to reduce server load and achieve sub-second dispatch propagation.
+1. **Server-Sent Events (SSE):** implemented as `/api/dispatch/stream` (see 11.2) but **off by default** (`DISPATCH_STREAM=0`) because of the production PHP worker limit. Kiosks use 30 s polling.
 2. **Offline Service Worker:** Implement a browser service worker to cache application shells and render the last-known dispatch state during local internet dropouts.
 3. **Flock on Email Cron:** Ensure overlapping cron jobs do not process duplicate messages by implementing file-based mutex locking in `cron.email_import.php`.
 4. **Heartbeat Telemetry Alert:** Configure server-side monitoring to notify brigade commanders if a registered kiosk has not refreshed its `last_seen` timestamp for > 15 minutes.

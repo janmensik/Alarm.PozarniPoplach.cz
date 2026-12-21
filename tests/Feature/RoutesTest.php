@@ -72,6 +72,7 @@ test('routes defines all expected public and API endpoints', function () {
 
     // API endpoints
     expect($routes['GET'])->toContain('/api/dispatch');
+    expect($routes['GET'])->toContain('/api/dispatch/stream');
     expect($routes['GET'])->toContain('/api/version');
     expect($routes['GET'])->toContain('/api/calendar');
 
